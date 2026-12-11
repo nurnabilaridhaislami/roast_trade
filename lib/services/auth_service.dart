@@ -1,8 +1,8 @@
 import '../models/user_model.dart';
 
 class AuthService {
-  // Daftar akun sementara sebelum disambungkan ke database asli
-  final List> _dummyUsers = [
+  // Akun sementara sebelum disambungkan ke database.
+  final List<Map<String, Object>> _dummyUsers = [
     {
       'id': 1,
       'name': 'Nabila',
@@ -17,6 +17,7 @@ class AuthService {
     await Future.delayed(const Duration(milliseconds: 400));
 
     final cleanEmail = email.trim().toLowerCase();
+
     for (final user in _dummyUsers) {
       if (user['email'] == cleanEmail && user['password'] == password) {
         return UserModel.fromMap(user);
@@ -36,19 +37,21 @@ class AuthService {
     await Future.delayed(const Duration(milliseconds: 400));
 
     final cleanEmail = email.trim().toLowerCase();
-    final alreadyExists = _dummyUsers.any((u) => u['email'] == cleanEmail);
+    final alreadyExists = _dummyUsers.any(
+      (user) => user['email'] == cleanEmail,
+    );
 
     if (alreadyExists) {
       throw Exception('Email sudah terdaftar');
     }
 
-    final newUser = {
+    final newUser = <String, Object>{
       'id': _dummyUsers.length + 1,
       'name': name.trim(),
       'email': cleanEmail,
       'password': password,
-      'phone': phone,
-      'address': address,
+      'phone': phone ?? '',
+      'address': address ?? '',
     };
 
     _dummyUsers.add(newUser);
