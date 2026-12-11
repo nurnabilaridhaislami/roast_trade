@@ -2,7 +2,7 @@ import '../models/user_model.dart';
 
 class AuthService {
   // Daftar akun sementara sebelum disambungkan ke database asli
-  final List> _dummyUsers = [
+  final List<Map<String, Object>> _dummyUsers = [
     {
       'id': 1,
       'name': 'Nabila',
@@ -47,8 +47,8 @@ class AuthService {
       'name': name.trim(),
       'email': cleanEmail,
       'password': password,
-      'phone': phone,
-      'address': address,
+      'phone': phone ?? '',
+      'address': address ?? '',
     };
 
     _dummyUsers.add(newUser);
