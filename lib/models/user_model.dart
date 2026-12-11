@@ -27,11 +27,11 @@ class UserModel {
   }
 
   Map<String, Object?> toMap() => {
-        'id': id,
-        'name': name,
-        'email': email,
-        'password': password,
-        'phone': phone,
-        'address': address,
-      };
+    'id': id,
+    'name': name,
+    'email': email,
+    'password': password,
+    'phone': phone,
+    'address': address,
+  };
 }
