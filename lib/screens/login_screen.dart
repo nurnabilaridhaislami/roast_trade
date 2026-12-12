@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'register_screen.dart';
+
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -32,7 +34,19 @@ class _LoginScreenState extends State<LoginScreen> {
               Center(
                 child: Column(
                   children: [
-                    const Icon(Icons.local_cafe, size: 58, color: _amber),
+                    Image.asset(
+                      'assets/images/logo_roasttrade.png',
+                      width: 100,
+                      height: 100,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) {
+                        return const Icon(
+                          Icons.local_cafe,
+                          size: 76,
+                          color: Color(0xFFD98A29),
+                        );
+                      },
+                    ),
                     const SizedBox(height: 8),
                     const Text.rich(
                       TextSpan(
@@ -211,9 +225,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     const Text('Belum punya akun? '),
                     TextButton(
-                      onPressed: () => _showTemporaryMessage(
-                        'Halaman daftar akan dibuat berikutnya.',
-                      ),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const RegisterScreen(),
+                          ),
+                        );
+                      },
                       child: const Text(
                         'Daftar Sekarang',
                         style: TextStyle(
