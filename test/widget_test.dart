@@ -1,30 +1,79 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:roast_trade/providers/auth_provider.dart';
+import 'package:roast_trade/providers/cart_provider.dart';
+import 'package:roast_trade/providers/order_provider.dart';
+import 'package:roast_trade/providers/product_provider.dart';
+import 'package:roast_trade/screens/login_screen.dart';
 
-import 'package:roast_trade/main.dart';
+Widget _loginApp() {
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider(create: (_) => AuthProvider()),
+      ChangeNotifierProvider(create: (_) => ProductProvider()),
+      ChangeNotifierProvider(create: (_) => CartProvider()),
+      ChangeNotifierProvider(create: (_) => OrderProvider()),
+    ],
+    child: const MaterialApp(home: LoginScreen()),
+  );
+}
+
+Future<void> _enterCredentials(
+  WidgetTester tester, {
+  required String identifier,
+  required String password,
+}) async {
+  await tester.enterText(find.byType(TextField).at(0), identifier);
+  await tester.enterText(find.byType(TextField).at(1), password);
+  await tester.ensureVisible(find.text('Masuk'));
+  await tester.tap(find.text('Masuk'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 450));
+}
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('login dengan email membuka dashboard', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(_loginApp());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await _enterCredentials(
+      tester,
+      identifier: 'nabila@roasttrade.com',
+      password: '123456',
+    );
+    await tester.pumpAndSettle();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    expect(find.text('Beranda / Katalog'), findsOneWidget);
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('login dengan nomor HP membuka dashboard', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(_loginApp());
+
+    await _enterCredentials(
+      tester,
+      identifier: '081234567890',
+      password: '123456',
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Beranda / Katalog'), findsOneWidget);
+  });
+
+  testWidgets('kredensial salah menampilkan notifikasi gagal login', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(_loginApp());
+
+    await _enterCredentials(
+      tester,
+      identifier: 'nabila@roasttrade.com',
+      password: 'salah',
+    );
+
+    expect(find.text('Email/no handphone/kata sandi salah'), findsOneWidget);
   });
 }

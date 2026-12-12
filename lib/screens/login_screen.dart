@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/auth_provider.dart';
+import 'catalog_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -11,14 +14,56 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   bool _hidePassword = true;
+  bool _isSubmitting = false;
+  final _identifierController = TextEditingController();
+  final _passwordController = TextEditingController();
 
   static const Color _espresso = Color(0xFF2B1610);
   static const Color _amber = Color(0xFFD98A29);
   static const Color _cream = Color(0xFFFAF4EE);
 
+  @override
+  void dispose() {
+    _identifierController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
   void _showTemporaryMessage(String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _login() async {
+    if (_isSubmitting) return;
+
+    if (_identifierController.text.trim().isEmpty ||
+        _passwordController.text.isEmpty) {
+      _showTemporaryMessage('Email/no handphone dan kata sandi wajib diisi.');
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    final success = await context.read<AuthProvider>().login(
+      _identifierController.text,
+      _passwordController.text,
+    );
+    if (!mounted) return;
+
+    setState(() => _isSubmitting = false);
+    if (success) {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => const CatalogScreen()),
+        (_) => false,
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Email/no handphone/kata sandi salah'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   @override
@@ -111,6 +156,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 8),
               TextField(
+                controller: _identifierController,
                 keyboardType: TextInputType.emailAddress,
                 decoration: _inputDecoration(
                   hint: 'contoh@email.com',
@@ -128,7 +174,9 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 8),
               TextField(
+                controller: _passwordController,
                 obscureText: _hidePassword,
+                onSubmitted: (_) => _login(),
                 decoration:
                     _inputDecoration(
                       hint: 'Masukkan kata sandi',
@@ -167,9 +215,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 width: double.infinity,
                 height: 56,
                 child: ElevatedButton(
-                  onPressed: () => _showTemporaryMessage(
-                    'Login akan dihubungkan dengan Backend.',
-                  ),
+                  onPressed: _isSubmitting ? null : _login,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _amber,
                     foregroundColor: Colors.white,
@@ -177,10 +223,22 @@ class _LoginScreenState extends State<LoginScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: const Text(
-                    'Masuk',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
+                  child: _isSubmitting
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text(
+                          'Masuk',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                 ),
               ),
               const SizedBox(height: 24),

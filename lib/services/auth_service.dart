@@ -13,17 +13,19 @@ class AuthService {
     },
   ];
 
-  Future<UserModel> login(String email, String password) async {
+  Future<UserModel> login(String identifier, String password) async {
     await Future.delayed(const Duration(milliseconds: 400));
 
-    final cleanEmail = email.trim().toLowerCase();
+    final cleanIdentifier = identifier.trim().toLowerCase();
     for (final user in _dummyUsers) {
-      if (user['email'] == cleanEmail && user['password'] == password) {
+      final matchesEmail = user['email'] == cleanIdentifier;
+      final matchesPhone = user['phone'] == identifier.trim();
+      if ((matchesEmail || matchesPhone) && user['password'] == password) {
         return UserModel.fromMap(user);
       }
     }
 
-    throw Exception('Email atau password salah');
+    throw Exception('Email/no handphone/kata sandi salah');
   }
 
   Future<UserModel> register({
