@@ -5,7 +5,7 @@ import 'login_screen.dart';
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
-  static const Color _espresso = Color(0xFF2B1610);
+  static const Color _espresso = Color(0xFF2B1008);
   static const Color _darkRoast = Color(0xFF1C0E0A);
   static const Color _amber = Color(0xFFD98A29);
   static const Color _cream = Color(0xFFFAF4EE);
@@ -27,7 +27,19 @@ class SplashScreen extends StatelessWidget {
             child: Column(
               children: [
                 const Spacer(flex: 2),
-                const Icon(Icons.local_cafe, size: 76, color: _amber),
+                Image.asset(
+                  'assets/images/logo_roasttrade.png',
+                  width: 250,
+                  height: 250,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) {
+                    return const Icon(
+                      Icons.local_cafe,
+                      size: 76,
+                      color: _amber,
+                    );
+                  },
+                ),
                 const SizedBox(height: 18),
                 const Text.rich(
                   TextSpan(
