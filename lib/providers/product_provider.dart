@@ -1,19 +1,26 @@
 import 'package:flutter/material.dart';
 import '../models/product_model.dart';
-import '../services/mock_product_service.dart';
+import '../services/product_service.dart';
 
 class ProductProvider extends ChangeNotifier {
-  final MockProductService _productService = MockProductService();
+  final ProductService _productService = ProductService();
 
   List<ProductModel> _allProducts = [];
   List<ProductModel> _filteredProducts = [];
+  Set<int> _favoriteIds = {};
   String _selectedCategory = 'Semua';
   String _searchQuery = '';
   bool _isLoading = false;
+  String? _errorMessage;
 
   List<ProductModel> get products => _filteredProducts;
+  List<ProductModel> get allProducts => List.unmodifiable(_allProducts);
+  List<ProductModel> get favoriteProducts => _allProducts
+      .where((product) => product.id != null && isFavorite(product.id!))
+      .toList();
   String get selectedCategory => _selectedCategory;
   bool get isLoading => _isLoading;
+  String? get errorMessage => _errorMessage;
 
   final List<String> categories = [
     'Semua',
@@ -24,12 +31,55 @@ class ProductProvider extends ChangeNotifier {
 
   Future<void> loadProducts() async {
     _isLoading = true;
+    _errorMessage = null;
     notifyListeners();
 
-    _allProducts = await _productService.getAllProducts();
-    _applyFilters();
+    try {
+      _allProducts = await _productService.getAllProducts();
+      _applyFilters();
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
 
-    _isLoading = false;
+  Future<ProductModel?> getProductById(int id) =>
+      _productService.getProductById(id);
+
+  Future<void> updateDiscount(int productId, int discountPercent) async {
+    await _productService.updateDiscount(productId, discountPercent);
+    await loadProducts();
+  }
+
+  Future<void> updatePrice(int productId, int price) async {
+    await _productService.updatePrice(productId, price);
+    await loadProducts();
+  }
+
+  Future<void> updateStock(int productId, int stock) async {
+    await _productService.updateStock(productId, stock);
+    await loadProducts();
+  }
+
+  bool isFavorite(int productId) => _favoriteIds.contains(productId);
+
+  Future<void> loadFavorites(int userId) async {
+    _favoriteIds = {};
+    try {
+      _favoriteIds = await _productService.getFavoriteIds(userId);
+      _errorMessage = null;
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+    } finally {
+      notifyListeners();
+    }
+  }
+
+  Future<void> toggleFavorite(int userId, int productId) async {
+    await _productService.toggleFavorite(userId, productId);
+    if (!_favoriteIds.add(productId)) _favoriteIds.remove(productId);
     notifyListeners();
   }
 

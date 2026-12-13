@@ -7,20 +7,37 @@ class AuthProvider extends ChangeNotifier {
 
   UserModel? _currentUser;
   bool _isLoading = false;
+  bool _isInitializing = true;
   String? _errorMessage;
 
   UserModel? get currentUser => _currentUser;
   bool get isLoading => _isLoading;
+  bool get isInitializing => _isInitializing;
   String? get errorMessage => _errorMessage;
   bool get isLoggedIn => _currentUser != null;
 
-  Future<bool> login(String email, String password) async {
+  Future<void> restoreSession() async {
+    _isInitializing = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      _currentUser = await _authService.restoreSession();
+      _errorMessage = null;
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+    } finally {
+      _isInitializing = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> login(String identifier, String password) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      _currentUser = await _authService.login(email, password);
+      _currentUser = await _authService.login(identifier, password);
       _isLoading = false;
       notifyListeners();
       return true;
@@ -66,6 +83,39 @@ class AuthProvider extends ChangeNotifier {
     await _authService.logout();
     _currentUser = null;
     notifyListeners();
+  }
+
+  Future<bool> updateProfile({
+    required String name,
+    required String email,
+    required String phone,
+    required String address,
+  }) async {
+    final user = _currentUser;
+    if (user == null) {
+      _errorMessage = 'Silakan masuk kembali ke akun.';
+      notifyListeners();
+      return false;
+    }
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      _currentUser = await _authService.updateProfile(
+        userId: user.id,
+        name: name,
+        email: email,
+        phone: phone,
+        address: address,
+      );
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 
   void clearError() {

@@ -9,6 +9,9 @@ class ProductModel {
   final int stock;
   final String description;
   final String imageUrl;
+  final int discountPercent;
+
+  int get discountedPrice => (price * (100 - discountPercent) / 100).round();
 
   ProductModel({
     this.id,
@@ -21,20 +24,28 @@ class ProductModel {
     required this.stock,
     required this.description,
     required this.imageUrl,
+    this.discountPercent = 0,
   });
 
   factory ProductModel.fromMap(Map<String, dynamic> map) {
+    final weight = map['weight_gram'] ?? map['weight'];
+    final weightText = '$weight'.toLowerCase();
+    final weightGram = weight is num
+        ? weight.toInt()
+        : int.parse(weightText.replaceAll(RegExp(r'[^0-9]'), '')) *
+              (weightText.contains('kg') ? 1000 : 1);
     return ProductModel(
-      id: map['id'] as int?,
+      id: (map['id'] as num?)?.toInt(),
       name: map['name'] as String,
       category: map['category'] as String,
       roastLevel: map['roast_level'] as String,
       origin: map['origin'] as String,
-      weightGram: map['weight_gram'] as int,
-      price: map['price'] as int,
-      stock: map['stock'] as int,
-      description: map['description'] as String,
+      weightGram: weightGram,
+      price: (map['price'] as num).toInt(),
+      stock: (map['stock'] as num).toInt(),
+      description: (map['description'] ?? map['tasting_notes']) as String,
       imageUrl: map['image_url'] as String,
+      discountPercent: (map['discount_percent'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -47,6 +58,7 @@ class ProductModel {
       'origin': origin,
       'weight_gram': weightGram,
       'price': price,
+      'discount_percent': discountPercent,
       'stock': stock,
       'description': description,
       'image_url': imageUrl,

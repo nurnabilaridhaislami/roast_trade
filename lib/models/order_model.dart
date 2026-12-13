@@ -7,6 +7,11 @@ class OrderModel {
   final String status;
   final String shippingAddress;
   final DateTime createdAt;
+  final String? shippingCourier;
+  final String? paymentMethod;
+  final String paymentStatus;
+  final int cashReceived;
+  final String? customerName;
   final List<OrderItemModel> items;
 
   OrderModel({
@@ -16,6 +21,11 @@ class OrderModel {
     required this.status,
     required this.shippingAddress,
     required this.createdAt,
+    this.shippingCourier,
+    this.paymentMethod,
+    this.paymentStatus = 'Belum Dibayar',
+    this.cashReceived = 0,
+    this.customerName,
     this.items = const [],
   });
 
@@ -26,10 +36,15 @@ class OrderModel {
     return OrderModel(
       id: map['id'] as int?,
       userId: map['user_id'] as int,
-      totalAmount: map['total_amount'] as int,
+      totalAmount: (map['total_amount'] as num).toInt(),
       status: map['status'] as String,
       shippingAddress: map['shipping_address'] as String,
       createdAt: DateTime.parse(map['created_at'] as String),
+      shippingCourier: map['shipping_courier'] as String?,
+      paymentMethod: map['payment_method'] as String?,
+      paymentStatus: map['payment_status'] as String? ?? 'Belum Dibayar',
+      cashReceived: (map['cash_received'] as num?)?.toInt() ?? 0,
+      customerName: map['customer_name'] as String?,
       items: items,
     );
   }
@@ -42,6 +57,11 @@ class OrderModel {
       'status': status,
       'shipping_address': shippingAddress,
       'created_at': createdAt.toIso8601String(),
+      'shipping_courier': shippingCourier,
+      'payment_method': paymentMethod,
+      'payment_status': paymentStatus,
+      'cash_received': cashReceived,
+      'customer_name': customerName,
     };
   }
 }
