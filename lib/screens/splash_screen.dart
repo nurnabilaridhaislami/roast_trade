@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/roast_trade_logo.dart';
 import 'login_screen.dart';
 
 class SplashScreen extends StatelessWidget {
@@ -27,19 +28,7 @@ class SplashScreen extends StatelessWidget {
             child: Column(
               children: [
                 const Spacer(flex: 2),
-                Image.asset(
-                  'assets/images/logo_roasttrade.png',
-                  width: 250,
-                  height: 250,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) {
-                    return const Icon(
-                      Icons.local_cafe,
-                      size: 76,
-                      color: _amber,
-                    );
-                  },
-                ),
+                const RoastTradeLogo(size: 250),
                 const SizedBox(height: 18),
                 const Text.rich(
                   TextSpan(

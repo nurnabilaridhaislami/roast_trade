@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../widgets/roast_trade_logo.dart';
 import 'app_home_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -198,27 +199,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 Center(
                   child: Column(
                     children: [
-                      Container(
-                        width: 68,
-                        height: 68,
-                        decoration: BoxDecoration(
-                          color: espresso,
-                          borderRadius: BorderRadius.circular(22),
+                      const RoastTradeLogo(size: 80),
+                      const SizedBox(height: 10),
+                      const Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: 'Roast',
+                              style: TextStyle(color: espresso),
+                            ),
+                            TextSpan(
+                              text: 'Trade',
+                              style: TextStyle(color: amber),
+                            ),
+                          ],
                         ),
-                        child: const Icon(
-                          Icons.coffee_rounded,
-                          color: amber,
-                          size: 38,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'ROASTTRADE',
                         style: TextStyle(
-                          color: espresso,
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 3,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ],
