@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../models/cart_item_model.dart';
 import '../providers/cart_provider.dart';
+import '../widgets/product_image.dart';
+import '../widgets/status_badges.dart';
 import 'checkout_screen.dart';
 
 class CartScreen extends StatelessWidget {
@@ -171,14 +173,12 @@ class CartScreen extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
+          ProductImage(
+            imageUrl: item.product.imageUrl,
             width: 82,
             height: 100,
-            decoration: BoxDecoration(
-              color: const Color(0xFFEDE3D9),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(Icons.coffee, color: espresso, size: 44),
+            fit: BoxFit.cover,
+            borderRadius: BorderRadius.circular(12),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -218,6 +218,10 @@ class CartScreen extends StatelessWidget {
                   'Gilingan: ${item.grindType}',
                   style: const TextStyle(color: Colors.black54, fontSize: 12),
                 ),
+                if (item.product.stock <= 0) ...[
+                  const SizedBox(height: 4),
+                  StockStatusBadge(stock: item.product.stock, isStaff: false),
+                ],
                 const SizedBox(height: 8),
                 if (item.product.discountPercent > 0)
                   Text(

@@ -5,6 +5,8 @@ import '../models/product_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/product_provider.dart';
+import '../widgets/product_image.dart';
+import '../widgets/status_badges.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   final ProductModel product;
@@ -75,12 +77,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final product = widget.product;
+    final provider = context.watch<ProductProvider>();
+    final product = provider.allProducts
+            .where((item) => item.id == widget.product.id)
+            .firstOrNull ??
+        widget.product;
     final user = context.watch<AuthProvider>().currentUser;
     final isFavorite =
         user != null &&
         product.id != null &&
-        context.watch<ProductProvider>().isFavorite(product.id!);
+        provider.isFavorite(product.id!);
 
     return Scaffold(
       backgroundColor: cream,
@@ -134,25 +140,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 color: const Color(0xFFEDE3D9),
                 borderRadius: BorderRadius.circular(22),
               ),
-              child: ClipRRect(
+              child: ProductImage(
+                imageUrl: product.imageUrl,
+                width: double.infinity,
+                height: 290,
+                fit: BoxFit.cover,
                 borderRadius: BorderRadius.circular(22),
-                child: product.imageUrl.isNotEmpty
-                    ? Image.asset(
-                        product.imageUrl,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Center(
-                            child: Icon(
-                              Icons.coffee,
-                              size: 100,
-                              color: espresso,
-                            ),
-                          );
-                        },
-                      )
-                    : const Center(
-                        child: Icon(Icons.coffee, size: 100, color: espresso),
-                      ),
+                fallbackIconSize: 100,
               ),
             ),
 
@@ -161,24 +155,33 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // KATEGORI
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 13,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1E2CE),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      product.category,
-                      style: const TextStyle(
-                        color: espresso,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
+                  // KATEGORI & STATUS STOK
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1E2CE),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          product.category,
+                          style: const TextStyle(
+                            color: espresso,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                        ),
                       ),
-                    ),
+                      if (product.stock <= 0)
+                        StockStatusBadge(stock: product.stock, isStaff: false),
+                    ],
                   ),
 
                   const SizedBox(height: 12),
@@ -264,7 +267,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         child: _infoCard(
                           Icons.inventory_2_outlined,
                           'Stok',
-                          '${product.stock} tersedia',
+                          product.stock <= 0
+                              ? 'Stok Habis'
+                              : '${product.stock} tersedia',
+                          valueColor: product.stock <= 0 ? Colors.red.shade700 : null,
+                          highlightRed: product.stock <= 0,
                         ),
                       ),
                     ],
@@ -435,7 +442,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   child: ElevatedButton.icon(
                     onPressed: product.stock > 0 ? addToCart : null,
                     icon: const Icon(Icons.shopping_cart_outlined),
-                    label: const Text('Tambah'),
+                    label: Text(
+                      product.stock > 0 ? 'Tambah' : 'Stok Habis',
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: espresso,
                       foregroundColor: Colors.white,
@@ -454,18 +463,30 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
-  Widget _infoCard(IconData icon, String title, String value) {
+  Widget _infoCard(
+    IconData icon,
+    String title,
+    String value, {
+    Color? valueColor,
+    bool highlightRed = false,
+  }) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: highlightRed ? Colors.red.shade50 : Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFEDE3D9)),
+        border: Border.all(
+          color: highlightRed ? Colors.red.shade300 : const Color(0xFFEDE3D9),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: amber, size: 22),
+          Icon(
+            icon,
+            color: highlightRed ? Colors.red.shade700 : amber,
+            size: 22,
+          ),
           const SizedBox(height: 9),
           Text(
             title,
@@ -476,8 +497,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             value,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: espresso,
+            style: TextStyle(
+              color: valueColor ?? espresso,
               fontWeight: FontWeight.bold,
               fontSize: 13,
             ),

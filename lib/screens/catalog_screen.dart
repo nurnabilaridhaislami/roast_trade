@@ -5,6 +5,9 @@ import '../models/product_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/product_provider.dart';
+import '../widgets/product_image.dart';
+import '../widgets/roast_trade_logo.dart';
+import '../widgets/status_badges.dart';
 import 'cart_screen.dart';
 import 'product_detail_screen.dart';
 import 'profile_screen.dart';
@@ -62,11 +65,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       delegate: SliverChildListDelegate([
                         Row(
                           children: [
+                            const RoastTradeLogo(size: 32),
+                            const SizedBox(width: 10),
                             const Expanded(
                               child: Text(
                                 'Beranda / Katalog',
                                 style: TextStyle(
-                                  fontSize: 25,
+                                  fontSize: 23,
                                   fontWeight: FontWeight.w800,
                                   color: _coffee,
                                 ),
@@ -231,17 +236,21 @@ class _CatalogScreenState extends State<CatalogScreen> {
                               mainAxisSpacing: 14,
                               childAspectRatio: .68,
                             ),
-                        itemBuilder: (context, index) =>
-                            _ProductCard(
-                              product: products.products[index],
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => ProductDetailScreen(
-                                    product: products.products[index],
-                                  ),
+                        itemBuilder: (context, index) => _ProductCard(
+                          product: products.products[index],
+                          onTap: () async {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => ProductDetailScreen(
+                                  product: products.products[index],
                                 ),
                               ),
-                            ),
+                            );
+                            if (context.mounted) {
+                              context.read<ProductProvider>().loadProducts();
+                            }
+                          },
+                        ),
                       ),
                     ),
                 ],
@@ -290,7 +299,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
     await Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => screen));
-    if (mounted) setState(() => _selectedTab = 0);
+    if (!mounted) return;
+    setState(() => _selectedTab = 0);
+    context.read<ProductProvider>().loadProducts();
   }
 }
 
@@ -347,7 +358,7 @@ class _PromoCard extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.coffee, size: 78, color: Color(0xFFFFD59A)),
+          const RoastTradeLogo(size: 68),
         ],
       ),
     ),
@@ -361,6 +372,7 @@ class _ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isOutOfStock = product.stock <= 0;
     final price = product.discountedPrice.toString().replaceAllMapped(
       RegExp(r'\B(?=(\d{3})+(?!\d))'),
       (_) => '.',
@@ -374,173 +386,176 @@ class _ProductCard extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFE7D9CE)),
+            border: Border.all(
+              color: isOutOfStock
+                  ? Colors.red.shade300
+                  : const Color(0xFFE7D9CE),
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              color: const Color(0xFFF3E8DD),
-              alignment: Alignment.center,
-              child: const _CoffeeBag(),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(11, 9, 11, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  product.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    height: 1.15,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF24140F),
-                  ),
-                ),
-                const SizedBox(height: 5),
-                if (product.discountPercent > 0)
-                  Text(
-                    '${product.discountPercent}% OFF',
-                    style: const TextStyle(
-                      color: Colors.redAccent,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 11,
-                    ),
-                  ),
-                Row(
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    const Icon(Icons.star, size: 17, color: Color(0xFFD98A29)),
-                    const SizedBox(width: 3),
-                    Text(
-                      product.roastLevel,
-                      style: const TextStyle(
-                        color: Colors.black54,
-                        fontSize: 12,
-                      ),
+                    ProductImage(
+                      imageUrl: product.imageUrl,
+                      width: double.infinity,
+                      height: double.infinity,
+                      fit: BoxFit.cover,
+                      backgroundColor: const Color(0xFFF3E8DD),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Rp $price / ${product.weightGram}g',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                    if (isOutOfStock)
+                      Positioned.fill(
+                        child: ColoredBox(
+                          color: Colors.black.withValues(alpha: 0.28),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints.tightFor(
-                        width: 30,
-                        height: 30,
+                    if (isOutOfStock)
+                      Positioned(
+                        top: 8,
+                        left: 8,
+                        child: StockStatusBadge(
+                          stock: product.stock,
+                          isStaff: false,
+                        ),
                       ),
-                      padding: EdgeInsets.zero,
-                      onPressed: () async {
-                        try {
-                          await context.read<CartProvider>().addToCart(product);
-                        } catch (error) {
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                error.toString().replaceFirst(
-                                  'Exception: ',
-                                  '',
-                                ),
-                              ),
-                            ),
-                          );
-                          return;
-                        }
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              '${product.name} ditambahkan ke keranjang',
+                    if (product.discountPercent > 0)
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.redAccent,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '${product.discountPercent}% OFF',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 10,
                             ),
                           ),
-                        );
-                      },
-                      icon: const Icon(
-                        Icons.add_circle,
-                        color: Color(0xFFD98A29),
-                        size: 25,
+                        ),
                       ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(11, 9, 11, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      product.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        height: 1.15,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF24140F),
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.star,
+                          size: 17,
+                          color: Color(0xFFD98A29),
+                        ),
+                        const SizedBox(width: 3),
+                        Expanded(
+                          child: Text(
+                            product.roastLevel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.black54,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Rp $price / ${product.weightGram}g',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 30,
+                            height: 30,
+                          ),
+                          padding: EdgeInsets.zero,
+                          tooltip: isOutOfStock
+                              ? 'Stok Habis'
+                              : 'Tambah ke keranjang',
+                          onPressed: isOutOfStock
+                              ? null
+                              : () async {
+                                  try {
+                                    await context
+                                        .read<CartProvider>()
+                                        .addToCart(product);
+                                  } catch (error) {
+                                    if (!context.mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          error.toString().replaceFirst(
+                                            'Exception: ',
+                                            '',
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        '${product.name} ditambahkan ke keranjang',
+                                      ),
+                                    ),
+                                  );
+                                },
+                          icon: Icon(
+                            Icons.add_circle,
+                            color: isOutOfStock
+                                ? Colors.grey.shade400
+                                : const Color(0xFFD98A29),
+                            size: 25,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
+              ),
             ],
           ),
         ),
       ),
     );
   }
-}
-
-class _CoffeeBag extends StatelessWidget {
-  const _CoffeeBag();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 86,
-    height: 112,
-    decoration: BoxDecoration(
-      color: const Color(0xFFD7B98F),
-      borderRadius: const BorderRadius.vertical(
-        top: Radius.circular(8),
-        bottom: Radius.circular(14),
-      ),
-      border: Border.all(color: const Color(0xFFB7966C)),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x22000000),
-          blurRadius: 8,
-          offset: Offset(2, 4),
-        ),
-      ],
-    ),
-    child: Column(
-      children: [
-        Container(
-          height: 12,
-          decoration: const BoxDecoration(
-            color: Color(0xFF4B2A1C),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(7)),
-          ),
-        ),
-        const SizedBox(height: 11),
-        const Icon(Icons.local_cafe, size: 23, color: Color(0xFF4B2A1C)),
-        const SizedBox(height: 8),
-        Container(
-          width: 63,
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          color: const Color(0xFF4B2A1C),
-          child: const Text(
-            'RoastTrade',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Color(0xFFFFE8C8),
-              fontSize: 8,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
 }

@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/product_provider.dart';
+import '../widgets/product_image.dart';
+import '../widgets/status_badges.dart';
 import 'product_detail_screen.dart';
 
 class FavoriteScreen extends StatefulWidget {
@@ -36,12 +38,27 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
               itemBuilder: (context, index) {
                 final product = favorites[index];
                 return ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.local_cafe_outlined),
+                  leading: ProductImage(
+                    imageUrl: product.imageUrl,
+                    width: 52,
+                    height: 52,
+                    fit: BoxFit.cover,
+                    borderRadius: BorderRadius.circular(10),
+                    fallbackIconSize: 26,
                   ),
                   title: Text(product.name),
-                  subtitle: Text(
-                    '${product.origin} • Rp${product.discountedPrice}',
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${product.origin} • Rp${product.discountedPrice}'),
+                      if (product.stock <= 0) ...[
+                        const SizedBox(height: 4),
+                        StockStatusBadge(
+                          stock: product.stock,
+                          isStaff: false,
+                        ),
+                      ],
+                    ],
                   ),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
