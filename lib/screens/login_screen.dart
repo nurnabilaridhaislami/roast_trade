@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../widgets/roast_trade_logo.dart';
 import 'app_home_screen.dart';
+import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -79,19 +81,7 @@ class _LoginScreenState extends State<LoginScreen> {
               Center(
                 child: Column(
                   children: [
-                    Image.asset(
-                      'assets/images/logo_roasttrade.png',
-                      width: 100,
-                      height: 100,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) {
-                        return const Icon(
-                          Icons.local_cafe,
-                          size: 76,
-                          color: Color(0xFFD98A29),
-                        );
-                      },
-                    ),
+                    RoastTradeLogo(size: 100),
                     const SizedBox(height: 8),
                     const Text.rich(
                       TextSpan(
@@ -198,9 +188,13 @@ class _LoginScreenState extends State<LoginScreen> {
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
-                  onPressed: () => _showTemporaryMessage(
-                    'Fitur lupa kata sandi akan disiapkan bersama Backend.',
-                  ),
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ForgotPasswordScreen(),
+                      ),
+                    );
+                  },
                   child: const Text(
                     'Lupa Kata Sandi?',
                     style: TextStyle(

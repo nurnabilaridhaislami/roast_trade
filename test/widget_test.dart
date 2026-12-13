@@ -122,7 +122,7 @@ void main() {
     );
 
     expect(find.text('Panel Admin'), findsOneWidget);
-    expect(find.text('Kelola diskon produk'), findsOneWidget);
+    expect(find.text('Kelola produk'), findsOneWidget);
   });
 
   testWidgets('login akun owner membuka panel owner', (

@@ -100,6 +100,52 @@ class AuthService {
     return UserModel.fromMap(updatedUser);
   }
 
+  Future<UserModel> verifyAccountForPasswordReset({
+    required String email,
+    required String verificationValue,
+  }) async {
+    final cleanEmail = email.trim().toLowerCase();
+    final cleanVerification = verificationValue.trim();
+    if (cleanEmail.isEmpty || cleanVerification.isEmpty) {
+      throw Exception('Email dan data verifikasi wajib diisi.');
+    }
+
+    final user = await _database.getUserByEmail(cleanEmail);
+    if (user == null) {
+      throw Exception('Akun dengan email tersebut tidak ditemukan.');
+    }
+
+    final storedPhone = (user['phone'] as String?)?.trim() ?? '';
+    final storedName = (user['name'] as String?)?.trim() ?? '';
+    final matched = storedPhone.isNotEmpty
+        ? cleanVerification == storedPhone
+        : cleanVerification.toLowerCase() == storedName.toLowerCase();
+
+    if (!matched) {
+      throw Exception(
+        storedPhone.isNotEmpty
+            ? 'Nomor handphone tidak sesuai dengan akun tersebut.'
+            : 'Nama lengkap tidak sesuai dengan akun tersebut.',
+      );
+    }
+
+    return UserModel.fromMap(user);
+  }
+
+  Future<void> resetPassword({
+    required int userId,
+    required String newPassword,
+  }) async {
+    if (newPassword.length < 6) {
+      throw Exception('Kata sandi baru minimal 6 karakter.');
+    }
+    final hash = await _hashPassword(newPassword);
+    final updated = await _database.updatePassword(userId, hash);
+    if (updated != 1) {
+      throw Exception('Gagal memperbarui kata sandi akun.');
+    }
+  }
+
   Future<void> logout() => _database.clearSession();
 
   Future<String> _hashPassword(String password) async {
