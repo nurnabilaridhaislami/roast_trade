@@ -7,6 +7,10 @@ import '../providers/auth_provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/order_provider.dart';
 import '../providers/product_provider.dart';
+import '../widgets/product_form_dialog.dart';
+import '../widgets/product_image.dart';
+import '../widgets/roast_trade_logo.dart';
+import '../widgets/status_badges.dart';
 import 'sales_report_screen.dart';
 import 'splash_screen.dart';
 
@@ -160,9 +164,159 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     successMessage: 'Stok produk berhasil diperbarui.',
   );
 
+  Future<void> _addProduct() async {
+    final result = await showDialog<ProductFormResult>(
+      context: context,
+      builder: (_) => const ProductFormDialog(),
+    );
+    if (result == null || !mounted) return;
+    try {
+      await context.read<ProductProvider>().createProduct(
+        name: result.name,
+        category: result.category,
+        origin: result.origin,
+        process: result.process,
+        roastLevel: result.roastLevel,
+        tastingNotes: result.tastingNotes,
+        weightGram: result.weightGram,
+        price: result.price,
+        stock: result.stock,
+        imageUrl: result.imageUrl,
+        discountPercent: result.discountPercent,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Produk baru berhasil ditambahkan.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
+  }
+
+  Future<void> _editFullProduct(ProductModel product) async {
+    final productId = product.id;
+    if (productId == null) return;
+    final result = await showDialog<ProductFormResult>(
+      context: context,
+      builder: (_) => ProductFormDialog(product: product),
+    );
+    if (result == null || !mounted) return;
+    try {
+      await context.read<ProductProvider>().updateProduct(
+        productId: productId,
+        name: result.name,
+        category: result.category,
+        origin: result.origin,
+        process: result.process,
+        roastLevel: result.roastLevel,
+        tastingNotes: result.tastingNotes,
+        weightGram: result.weightGram,
+        price: result.price,
+        stock: result.stock,
+        imageUrl: result.imageUrl,
+        discountPercent: result.discountPercent,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Detail produk berhasil diperbarui.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
+  }
+
+  Future<void> _deleteProduct(ProductModel product) async {
+    final productId = product.id;
+    if (productId == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus Produk'),
+        content: Text(
+          'Apakah Anda yakin ingin menghapus "${product.name}"? Produk akan dihapus dari katalog.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await context.read<ProductProvider>().deleteProduct(productId);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${product.name} berhasil dihapus.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
+  }
+
   Future<void> _changeOrderStatus(OrderModel order, String status) async {
+    if (order.status == 'Selesai') return;
+    if (status == 'Selesai') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Konfirmasi Selesaikan Pesanan'),
+          content: Text(
+            'Pesanan #${order.id} akan diubah ke status Selesai. '
+            'Status pesanan tidak dapat diubah lagi setelah selesai. Lanjutkan?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.green.shade700,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Ya, Selesaikan'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
     try {
       await context.read<OrderProvider>().updateOrderStatus(order.id!, status);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Status pesanan #${order.id} diubah ke $status.'),
+        ),
+      );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -232,8 +386,19 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
       appBar: AppBar(
         backgroundColor: espresso,
         foregroundColor: Colors.white,
-        title: Text(user.isOwner ? 'Panel Owner' : 'Panel Admin'),
+        title: Row(
+          children: [
+            const RoastTradeLogo(size: 30),
+            const SizedBox(width: 10),
+            Text(user.isOwner ? 'Panel Owner' : 'Panel Admin'),
+          ],
+        ),
         actions: [
+          IconButton(
+            tooltip: 'Segarkan data',
+            onPressed: _refresh,
+            icon: const Icon(Icons.refresh),
+          ),
           IconButton(
             tooltip: 'Keluar',
             onPressed: _logout,
@@ -299,7 +464,21 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               ),
             ],
             const SizedBox(height: 24),
-            _sectionTitle('Kelola produk'),
+            Row(
+              children: [
+                Expanded(child: _sectionTitle('Kelola produk')),
+                FilledButton.icon(
+                  onPressed: _addProduct,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Tambah Produk'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: amber,
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
             if (products.isLoading && products.allProducts.isEmpty)
               const Center(child: CircularProgressIndicator())
             else if (products.errorMessage != null)
@@ -307,29 +486,91 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             else if (products.allProducts.isEmpty)
               const Text('Belum ada produk.')
             else
-              ...products.allProducts.map(
-                (product) => Card(
+              ...products.allProducts.map((product) {
+                final isOutOfStock = product.stock <= 0;
+                final isLowStock =
+                    product.stock > 0 &&
+                    product.stock <= StockStatusBadge.lowStockLimit;
+                return Card(
                   color: Colors.white,
-                  child: ListTile(
-                    title: Text(
-                      product.name,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(
+                      color: isOutOfStock
+                          ? Colors.red.shade300
+                          : isLowStock
+                          ? Colors.amber.shade600
+                          : Colors.transparent,
+                      width: (isOutOfStock || isLowStock) ? 1.2 : 0,
                     ),
-                    subtitle: Text(
-                      'Harga ${_formatRupiah(product.price)} • '
-                      'Stok ${product.stock} • '
-                      'Harga promo ${_formatRupiah(product.discountedPrice)}',
+                  ),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    leading: ProductImage(
+                      imageUrl: product.imageUrl,
+                      width: 54,
+                      height: 54,
+                      fit: BoxFit.cover,
+                      borderRadius: BorderRadius.circular(10),
+                      fallbackIconSize: 26,
+                    ),
+                    title: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            product.name,
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        if (isOutOfStock || isLowStock)
+                          StockStatusBadge(
+                            stock: product.stock,
+                            isStaff: true,
+                          ),
+                      ],
+                    ),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 3),
+                        Text(
+                          'Harga ${_formatRupiah(product.price)} • '
+                          'Stok ${product.stock} • '
+                          'Harga promo ${_formatRupiah(product.discountedPrice)}',
+                        ),
+                        if (isOutOfStock)
+                          Text(
+                            'Stok habis, segera sediakan kembali.',
+                            style: TextStyle(
+                              color: Colors.red.shade700,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          )
+                        else if (isLowStock)
+                          const Text(
+                            'Stok limit, segera sediakan kembali.',
+                            style: TextStyle(
+                              color: Color(0xFF7A5900),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                      ],
                     ),
                     trailing: IconButton(
-                      tooltip: 'Atur harga, stok, dan diskon',
+                      tooltip: 'Kelola produk',
                       onPressed: product.id == null
                           ? null
                           : () => _showProductActions(product),
                       icon: const Icon(Icons.edit_outlined, color: amber),
                     ),
                   ),
-                ),
-              ),
+                );
+              }),
             const SizedBox(height: 20),
             _sectionTitle('Kelola pesanan'),
             if (orders.isLoading && orders.orders.isEmpty)
@@ -355,6 +596,11 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         child: Wrap(
           children: [
             ListTile(
+              leading: const Icon(Icons.edit_note_outlined),
+              title: const Text('Edit detail produk'),
+              onTap: () => Navigator.pop(sheetContext, 'edit'),
+            ),
+            ListTile(
               leading: const Icon(Icons.sell_outlined),
               title: const Text('Atur harga jual'),
               onTap: () => Navigator.pop(sheetContext, 'price'),
@@ -369,17 +615,29 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               title: const Text('Atur diskon'),
               onTap: () => Navigator.pop(sheetContext, 'discount'),
             ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: Colors.red),
+              title: const Text(
+                'Hapus produk',
+                style: TextStyle(color: Colors.red),
+              ),
+              onTap: () => Navigator.pop(sheetContext, 'delete'),
+            ),
           ],
         ),
       ),
     );
     if (!mounted) return;
-    if (action == 'price') {
+    if (action == 'edit') {
+      await _editFullProduct(product);
+    } else if (action == 'price') {
       await _editPrice(product);
     } else if (action == 'stock') {
       await _editStock(product);
     } else if (action == 'discount') {
       await _editDiscount(product);
+    } else if (action == 'delete') {
+      await _deleteProduct(product);
     }
   }
 
@@ -398,20 +656,33 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   }
 
   Widget _orderCard(OrderModel order) {
+    final statusStyle = OrderStatusStyle.of(order.status);
+    final isCompleted = order.status == 'Selesai';
     return Card(
       color: Colors.white,
       margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: statusStyle.borderColor.withValues(alpha: 0.6)),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Pesanan #${order.id} • ${order.customerName ?? 'Customer'}',
-              style: const TextStyle(
-                color: espresso,
-                fontWeight: FontWeight.bold,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Pesanan #${order.id} • ${order.customerName ?? 'Customer'}',
+                    style: const TextStyle(
+                      color: espresso,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                OrderStatusBadge(status: order.status, locked: isCompleted),
+              ],
             ),
             const SizedBox(height: 6),
             Text('Total: ${_formatRupiah(order.totalAmount)}'),
@@ -429,26 +700,97 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                   label: const Text('Verifikasi pembayaran'),
                 ),
               ),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              initialValue: order.status,
-              decoration: const InputDecoration(
-                labelText: 'Status pesanan',
-                isDense: true,
+            const SizedBox(height: 10),
+            if (isCompleted)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: statusStyle.backgroundColor,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: statusStyle.borderColor),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.lock_outline,
+                      size: 18,
+                      color: statusStyle.textColor,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Status pesanan Selesai (dikunci dan tidak dapat diubah lagi)',
+                        style: TextStyle(
+                          color: statusStyle.textColor,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              InputDecorator(
+                decoration: InputDecoration(
+                  labelText: 'Status pesanan',
+                  isDense: true,
+                  filled: true,
+                  fillColor: statusStyle.backgroundColor,
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: statusStyle.borderColor),
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: statusStyle.borderColor),
+                  ),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: order.status,
+                    isExpanded: true,
+                    isDense: true,
+                    items: ['Diproses', 'Dikirim', 'Selesai'].map((status) {
+                      final itemStyle = OrderStatusStyle.of(status);
+                      return DropdownMenuItem<String>(
+                        value: status,
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: itemStyle.borderColor,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              status,
+                              style: TextStyle(
+                                color: itemStyle.textColor,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: order.id == null
+                        ? null
+                        : (status) {
+                            if (status != null && status != order.status) {
+                              _changeOrderStatus(order, status);
+                            }
+                          },
+                  ),
+                ),
               ),
-              items: const [
-                DropdownMenuItem(value: 'Diproses', child: Text('Diproses')),
-                DropdownMenuItem(value: 'Dikirim', child: Text('Dikirim')),
-                DropdownMenuItem(value: 'Selesai', child: Text('Selesai')),
-              ],
-              onChanged: order.id == null
-                  ? null
-                  : (status) {
-                      if (status != null && status != order.status) {
-                        _changeOrderStatus(order, status);
-                      }
-                    },
-            ),
           ],
         ),
       ),

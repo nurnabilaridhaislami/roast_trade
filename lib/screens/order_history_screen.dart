@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../models/order_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/order_provider.dart';
+import '../widgets/product_image.dart';
+import '../widgets/status_badges.dart';
 import 'cash_payment_screen.dart';
 
 class OrderHistoryScreen extends StatefulWidget {
@@ -39,17 +41,6 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
     return 'Rp$result';
   }
 
-  Color _statusColor(String status) {
-    switch (status) {
-      case 'Selesai':
-        return Colors.green;
-      case 'Dikirim':
-        return Colors.blue;
-      default:
-        return amber;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<OrderProvider>();
@@ -63,6 +54,18 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
           'Riwayat Pesanan',
           style: TextStyle(fontWeight: FontWeight.bold, color: espresso),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Segarkan status pesanan',
+            onPressed: () {
+              final userId = context.read<AuthProvider>().currentUser?.id;
+              if (userId != null) {
+                context.read<OrderProvider>().loadOrders(userId);
+              }
+            },
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
       ),
       body: provider.isLoading && provider.orders.isEmpty
           ? const Center(child: CircularProgressIndicator(color: amber))
@@ -88,7 +91,6 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
   }
 
   Widget _orderCard(OrderModel order) {
-    final statusColor = _statusColor(order.status);
     return Card(
       color: Colors.white,
       margin: const EdgeInsets.only(bottom: 16),
@@ -108,20 +110,9 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                 ),
               ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                order.status,
-                style: TextStyle(
-                  color: statusColor,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+            OrderStatusBadge(
+              status: order.status,
+              locked: order.status == 'Selesai',
             ),
           ],
         ),
@@ -137,8 +128,17 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
+                  ProductImage(
+                    imageUrl: item.imageUrl,
+                    width: 40,
+                    height: 40,
+                    fit: BoxFit.cover,
+                    borderRadius: BorderRadius.circular(8),
+                    fallbackIconSize: 20,
+                  ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       '${item.productName} • ${item.quantity}x • ${item.grindType}',
