@@ -1,41 +1,45 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-class OrderHistoryScreen extends StatelessWidget {
+import '../models/order_model.dart';
+import '../providers/auth_provider.dart';
+import '../providers/order_provider.dart';
+import 'cash_payment_screen.dart';
+
+class OrderHistoryScreen extends StatefulWidget {
   const OrderHistoryScreen({super.key});
 
+  @override
+  State<OrderHistoryScreen> createState() => _OrderHistoryScreenState();
+}
+
+class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
   static const Color espresso = Color(0xFF2B1610);
   static const Color cream = Color(0xFFFAF4EE);
   static const Color amber = Color(0xFFD98A29);
 
-  final List<Map<String, dynamic>> orders = const [
-    {
-      'number': 'RT-2026-001',
-      'date': '12 Desember 2026',
-      'items': 'Aceh Gayo Arabica, Flores Bajawa',
-      'total': 250000,
-      'status': 'Selesai',
-    },
-    {
-      'number': 'RT-2026-002',
-      'date': '10 Desember 2026',
-      'items': 'Toraja Sapan',
-      'total': 125000,
-      'status': 'Diproses',
-    },
-    {
-      'number': 'RT-2026-003',
-      'date': '8 Desember 2026',
-      'items': 'Bali Kintamani, Lampung Robusta',
-      'total': 180000,
-      'status': 'Dikirim',
-    },
-  ];
-
-  String formatRupiah(int price) {
-    return 'Rp${price.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match[1]}.')}';
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final userId = context.read<AuthProvider>().currentUser?.id;
+      if (userId != null) context.read<OrderProvider>().loadOrders(userId);
+    });
   }
 
-  Color statusColor(String status) {
+  String _formatRupiah(int amount) {
+    final value = amount.toString();
+    final result = StringBuffer();
+    for (int i = 0; i < value.length; i++) {
+      result.write(value[i]);
+      final remaining = value.length - i - 1;
+      if (remaining > 0 && remaining % 3 == 0) result.write('.');
+    }
+    return 'Rp$result';
+  }
+
+  Color _statusColor(String status) {
     switch (status) {
       case 'Selesai':
         return Colors.green;
@@ -48,6 +52,7 @@ class OrderHistoryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<OrderProvider>();
     return Scaffold(
       backgroundColor: cream,
       appBar: AppBar(
@@ -59,116 +64,162 @@ class OrderHistoryScreen extends StatelessWidget {
           style: TextStyle(fontWeight: FontWeight.bold, color: espresso),
         ),
       ),
-      body: orders.isEmpty
+      body: provider.isLoading && provider.orders.isEmpty
+          ? const Center(child: CircularProgressIndicator(color: amber))
+          : provider.errorMessage != null && provider.orders.isEmpty
+          ? Center(child: Text(provider.errorMessage!))
+          : provider.orders.isEmpty
           ? const Center(child: Text('Belum ada riwayat pesanan.'))
-          : ListView.builder(
-              padding: const EdgeInsets.all(20),
-              itemCount: orders.length,
-              itemBuilder: (context, index) {
-                final order = orders[index];
-                final status = order['status'] as String;
+          : RefreshIndicator(
+              onRefresh: () async {
+                final userId = context.read<AuthProvider>().currentUser?.id;
+                if (userId != null) {
+                  await context.read<OrderProvider>().loadOrders(userId);
+                }
+              },
+              child: ListView.builder(
+                padding: const EdgeInsets.all(20),
+                itemCount: provider.orders.length,
+                itemBuilder: (context, index) =>
+                    _orderCard(provider.orders[index]),
+              ),
+            ),
+    );
+  }
 
-                return Card(
-                  color: Colors.white,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  elevation: 2,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                order['number'],
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: espresso,
-                                ),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: statusColor(status).withOpacity(0.12),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                status,
-                                style: TextStyle(
-                                  color: statusColor(status),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          order['date'],
-                          style: TextStyle(color: Colors.grey[600]),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          order['items'],
-                          style: const TextStyle(color: espresso, fontSize: 14),
-                        ),
-                        const Divider(height: 24),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text(
-                              'Total Pesanan',
-                              style: TextStyle(color: Colors.grey),
-                            ),
-                            Text(
-                              formatRupiah(order['total']),
-                              style: const TextStyle(
-                                color: espresso,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton(
-                            onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Detail pesanan akan segera dibuat.',
-                                  ),
-                                ),
-                              );
-                            },
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: espresso,
-                              side: const BorderSide(color: espresso),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            child: const Text('Lihat Detail'),
-                          ),
-                        ),
-                      ],
+  Widget _orderCard(OrderModel order) {
+    final statusColor = _statusColor(order.status);
+    return Card(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 16),
+      elevation: 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Pesanan #${order.id}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: espresso,
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: statusColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                order.status,
+                style: TextStyle(
+                  color: statusColor,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            '${order.createdAt.toLocal()}'.split('.').first,
+            style: const TextStyle(color: Colors.black54),
+          ),
+        ),
+        children: [
+          for (final item in order.items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${item.productName} • ${item.quantity}x • ${item.grindType}',
+                      style: const TextStyle(color: espresso),
                     ),
                   ),
-                );
-              },
+                  Text(_formatRupiah(item.subtotal)),
+                ],
+              ),
             ),
+          const Divider(),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Total Pesanan',
+                style: TextStyle(fontWeight: FontWeight.bold, color: espresso),
+              ),
+              Text(
+                _formatRupiah(order.totalAmount),
+                style: const TextStyle(
+                  color: espresso,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Pembayaran: ${order.paymentStatus}'
+              '${order.cashReceived > 0 ? ' • Tunai diterima ${_formatRupiah(order.cashReceived)}' : ''}',
+              style: TextStyle(
+                color: order.paymentStatus == 'Lunas'
+                    ? Colors.green.shade700
+                    : Colors.deepOrange,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          if (order.cashReceived > order.totalAmount)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Kembalian: ${_formatRupiah(order.cashReceived - order.totalAmount)}',
+                style: const TextStyle(
+                  color: Colors.black54,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          if (order.paymentStatus == 'Belum Dibayar' && order.id != null) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CashPaymentScreen(
+                      orderId: order.id!,
+                      totalAmount: order.totalAmount,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.payments_outlined),
+                label: const Text('Bayar tunai'),
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Kurir: ${order.shippingCourier ?? '-'}  •  Pembayaran: ${order.paymentMethod ?? '-'}',
+              style: const TextStyle(color: Colors.black54, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -1,5 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../models/user_model.dart';
+import '../providers/auth_provider.dart';
+import '../providers/cart_provider.dart';
+import 'favorite_screen.dart';
+import 'order_history_screen.dart';
+import 'splash_screen.dart';
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
@@ -15,6 +22,105 @@ class ProfileScreen extends StatelessWidget {
         behavior: SnackBarBehavior.floating,
       ),
     );
+  }
+
+  Future<void> _editProfile(BuildContext context, UserModel user) async {
+    final nameController = TextEditingController(text: user.name);
+    final emailController = TextEditingController(text: user.email);
+    final phoneController = TextEditingController(text: user.phone);
+    final addressController = TextEditingController(text: user.address);
+    final formKey = GlobalKey<FormState>();
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Edit Profil'),
+        content: SingleChildScrollView(
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _profileField(nameController, 'Nama'),
+                _profileField(emailController, 'Email'),
+                _profileField(phoneController, 'Nomor handphone'),
+                _profileField(addressController, 'Alamat'),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              if (!formKey.currentState!.validate()) return;
+              final saved = await context.read<AuthProvider>().updateProfile(
+                name: nameController.text,
+                email: emailController.text,
+                phone: phoneController.text,
+                address: addressController.text,
+              );
+              if (!context.mounted) return;
+              if (saved) {
+                Navigator.pop(dialogContext);
+              } else {
+                _showMessage(
+                  context,
+                  context.read<AuthProvider>().errorMessage ??
+                      'Profil tidak berhasil disimpan.',
+                );
+              }
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    nameController.dispose();
+    emailController.dispose();
+    phoneController.dispose();
+    addressController.dispose();
+  }
+
+  Widget _profileField(TextEditingController controller, String label) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextFormField(
+        controller: controller,
+        decoration: InputDecoration(labelText: label),
+        validator: (value) {
+          if ((label == 'Nama' || label == 'Email') &&
+              (value == null || value.trim().isEmpty)) {
+            return '$label wajib diisi';
+          }
+          if (label == 'Email' && !(value?.contains('@') ?? false)) {
+            return 'Masukkan email yang valid';
+          }
+          return null;
+        },
+      ),
+    );
+  }
+
+  Future<void> _logout(BuildContext context) async {
+    try {
+      await context.read<AuthProvider>().logout();
+      if (!context.mounted) return;
+      context.read<CartProvider>().resetForLogout();
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => const SplashScreen()),
+        (_) => false,
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      _showMessage(
+        context,
+        error.toString().replaceFirst('Exception: ', ''),
+      );
+    }
   }
 
   Widget _buildMenuItem({
@@ -71,6 +177,8 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    final user = auth.currentUser;
     return Scaffold(
       backgroundColor: const Color(0xFFFAF8F5),
       appBar: AppBar(
@@ -113,27 +221,24 @@ class ProfileScreen extends StatelessWidget {
                     child: const Icon(Icons.person, size: 48, color: _espresso),
                   ),
                   const SizedBox(height: 14),
-                  const Text(
-                    'Pengguna RoastTrade',
-                    style: TextStyle(
+                  Text(
+                    user?.name ?? 'Pengguna RoastTrade',
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 19,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'user@roasttrade.com',
+                  Text(
+                    user?.email ?? '',
                     style: TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                   const SizedBox(height: 18),
                   OutlinedButton(
-                    onPressed: () {
-                      _showMessage(
-                        context,
-                        'Fitur edit profil akan segera tersedia.',
-                      );
-                    },
+                    onPressed: user == null
+                        ? null
+                        : () => _editProfile(context, user),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.white,
                       side: const BorderSide(color: _amber),
@@ -161,12 +266,9 @@ class ProfileScreen extends StatelessWidget {
                     icon: Icons.person_outline,
                     title: 'Informasi Pribadi',
                     subtitle: 'Atur nama, email, dan nomor telepon',
-                    onTap: () {
-                      _showMessage(
-                        context,
-                        'Halaman informasi pribadi akan segera tersedia.',
-                      );
-                    },
+                    onTap: user == null
+                        ? null
+                        : () => _editProfile(context, user),
                   ),
                   const Divider(height: 1, indent: 70),
                   _buildMenuItem(
@@ -174,12 +276,9 @@ class ProfileScreen extends StatelessWidget {
                     icon: Icons.location_on_outlined,
                     title: 'Alamat Pengiriman',
                     subtitle: 'Kelola alamat pengiriman',
-                    onTap: () {
-                      _showMessage(
-                        context,
-                        'Fitur alamat pengiriman akan segera tersedia.',
-                      );
-                    },
+                    onTap: user == null
+                        ? null
+                        : () => _editProfile(context, user),
                   ),
                   const Divider(height: 1, indent: 70),
                   _buildMenuItem(
@@ -187,12 +286,11 @@ class ProfileScreen extends StatelessWidget {
                     icon: Icons.shopping_bag_outlined,
                     title: 'Pesanan Saya',
                     subtitle: 'Lihat riwayat pesanan',
-                    onTap: () {
-                      _showMessage(
-                        context,
-                        'Halaman riwayat pesanan akan segera dihubungkan.',
-                      );
-                    },
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const OrderHistoryScreen(),
+                      ),
+                    ),
                   ),
                   const Divider(height: 1, indent: 70),
                   _buildMenuItem(
@@ -200,12 +298,11 @@ class ProfileScreen extends StatelessWidget {
                     icon: Icons.favorite_border,
                     title: 'Produk Favorit',
                     subtitle: 'Produk yang kamu sukai',
-                    onTap: () {
-                      _showMessage(
-                        context,
-                        'Fitur produk favorit akan segera tersedia.',
-                      );
-                    },
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const FavoriteScreen(),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -275,10 +372,7 @@ class ProfileScreen extends StatelessWidget {
                           TextButton(
                             onPressed: () {
                               Navigator.pop(dialogContext);
-                              _showMessage(
-                                context,
-                                'Fitur keluar akan dihubungkan ke sistem akun.',
-                              );
+                              _logout(context);
                             },
                             child: const Text(
                               'Keluar',

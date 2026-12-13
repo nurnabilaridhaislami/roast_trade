@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/product_model.dart';
+import '../providers/auth_provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/product_provider.dart';
+import 'cart_screen.dart';
+import 'product_detail_screen.dart';
+import 'profile_screen.dart';
 
 class CatalogScreen extends StatefulWidget {
   const CatalogScreen({super.key});
@@ -23,7 +27,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<ProductProvider>().loadProducts();
+      if (!mounted) return;
+      context.read<ProductProvider>().loadProducts();
+      final userId = context.read<AuthProvider>().currentUser?.id;
+      if (userId != null) {
+        context.read<CartProvider>().loadCart(userId);
+        context.read<ProductProvider>().loadFavorites(userId);
+      }
     });
   }
 
@@ -76,9 +86,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
                               clipBehavior: Clip.none,
                               children: [
                                 IconButton(
-                                  onPressed: () => _showMessage(
-                                    'Keranjang: $cartCount produk',
-                                  ),
+                                  onPressed: () =>
+                                      _openScreen(const CartScreen()),
                                   icon: const Icon(
                                     Icons.shopping_cart_outlined,
                                     size: 27,
@@ -202,6 +211,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         child: CircularProgressIndicator(color: _amber),
                       ),
                     )
+                  else if (products.errorMessage != null)
+                    SliverFillRemaining(
+                      child: Center(child: Text(products.errorMessage!)),
+                    )
                   else if (products.products.isEmpty)
                     const SliverFillRemaining(
                       child: Center(child: Text('Produk tidak ditemukan.')),
@@ -219,7 +232,16 @@ class _CatalogScreenState extends State<CatalogScreen> {
                               childAspectRatio: .68,
                             ),
                         itemBuilder: (context, index) =>
-                            _ProductCard(product: products.products[index]),
+                            _ProductCard(
+                              product: products.products[index],
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => ProductDetailScreen(
+                                    product: products.products[index],
+                                  ),
+                                ),
+                              ),
+                            ),
                       ),
                     ),
                 ],
@@ -229,10 +251,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
               selectedIndex: _selectedTab,
               onDestinationSelected: (index) {
                 setState(() => _selectedTab = index);
-                if (index != 0) {
-                  _showMessage(
-                    '${['Beranda', 'Katalog', 'Keranjang', 'Profil'][index]} akan dibuka berikutnya.',
-                  );
+                if (index == 1) {
+                  FocusScope.of(context).requestFocus(_searchFocusNode);
+                } else if (index == 2) {
+                  _openScreen(const CartScreen());
+                } else if (index == 3) {
+                  _openScreen(const ProfileScreen());
                 }
               },
               destinations: const [
@@ -262,9 +286,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
     );
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+  Future<void> _openScreen(Widget screen) async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => screen));
+    if (mounted) setState(() => _selectedTab = 0);
   }
 }
 
@@ -329,25 +355,30 @@ class _PromoCard extends StatelessWidget {
 }
 
 class _ProductCard extends StatelessWidget {
-  const _ProductCard({required this.product});
+  const _ProductCard({required this.product, required this.onTap});
   final ProductModel product;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final price = product.price.toString().replaceAllMapped(
+    final price = product.discountedPrice.toString().replaceAllMapped(
       RegExp(r'\B(?=(\d{3})+(?!\d))'),
       (_) => '.',
     );
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFFAF4EE),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE7D9CE)),
-      ),
+    return Material(
+      color: const Color(0xFFFAF4EE),
+      borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFE7D9CE)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
           Expanded(
             child: Container(
               width: double.infinity,
@@ -373,6 +404,15 @@ class _ProductCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 5),
+                if (product.discountPercent > 0)
+                  Text(
+                    '${product.discountPercent}% OFF',
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 11,
+                    ),
+                  ),
                 Row(
                   children: [
                     const Icon(Icons.star, size: 17, color: Color(0xFFD98A29)),
@@ -407,8 +447,24 @@ class _ProductCard extends StatelessWidget {
                         height: 30,
                       ),
                       padding: EdgeInsets.zero,
-                      onPressed: () {
-                        context.read<CartProvider>().addToCart(product);
+                      onPressed: () async {
+                        try {
+                          await context.read<CartProvider>().addToCart(product);
+                        } catch (error) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                error.toString().replaceFirst(
+                                  'Exception: ',
+                                  '',
+                                ),
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
@@ -428,7 +484,9 @@ class _ProductCard extends StatelessWidget {
               ],
             ),
           ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -1,86 +1,97 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-class CartScreen extends StatefulWidget {
+import '../models/cart_item_model.dart';
+import '../providers/cart_provider.dart';
+import 'checkout_screen.dart';
+
+class CartScreen extends StatelessWidget {
   const CartScreen({super.key});
 
-  @override
-  State<CartScreen> createState() => _CartScreenState();
-}
-
-class _CartScreenState extends State<CartScreen> {
   static const Color espresso = Color(0xFF2B1610);
   static const Color amber = Color(0xFFD98A29);
   static const Color cream = Color(0xFFFAF4EE);
 
-  // Data sementara untuk tampilan keranjang.
-  // Nanti akan diganti dengan data dari CartProvider/database.
-  final List<Map<String, dynamic>> cartItems = [
-    {
-      'name': 'Aceh Gayo Arabica',
-      'origin': 'Aceh, Indonesia',
-      'grind': 'Whole Bean',
-      'weight': '250 gram',
-      'price': 85000,
-      'quantity': 1,
-    },
-    {
-      'name': 'Flores Bajawa',
-      'origin': 'Flores, Indonesia',
-      'grind': 'Medium',
-      'weight': '250 gram',
-      'price': 75000,
-      'quantity': 2,
-    },
-  ];
-
-  int get subtotal {
-    return cartItems.fold(
-      0,
-      (total, item) =>
-          total + (item['price'] as int) * (item['quantity'] as int),
-    );
-  }
-
   String formatRupiah(int price) {
     final value = price.toString();
     final result = StringBuffer();
-
     for (int i = 0; i < value.length; i++) {
       result.write(value[i]);
       final remaining = value.length - i - 1;
-
-      if (remaining > 0 && remaining % 3 == 0) {
-        result.write('.');
-      }
+      if (remaining > 0 && remaining % 3 == 0) result.write('.');
     }
-
     return 'Rp$result';
   }
 
-  void updateQuantity(int index, int change) {
-    setState(() {
-      final newQuantity = (cartItems[index]['quantity'] as int) + change;
-
-      if (newQuantity <= 0) {
-        cartItems.removeAt(index);
-      } else {
-        cartItems[index]['quantity'] = newQuantity;
-      }
-    });
+  Future<void> _changeQuantity(
+    BuildContext context,
+    CartItemModel item,
+    int change,
+  ) async {
+    final newQuantity = item.quantity + change;
+    if (newQuantity <= 0) {
+      await _removeItem(context, item);
+      return;
+    }
+    try {
+      await context.read<CartProvider>().updateQuantity(
+        item,
+        newQuantity,
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
   }
 
-  void removeItem(int index) {
-    setState(() {
-      cartItems.removeAt(index);
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Produk dihapus dari keranjang.')),
+  Future<void> _removeItem(BuildContext context, CartItemModel item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus produk dari keranjang?'),
+        content: Text(
+          'Apakah Anda yakin ingin menghapus ${item.product.name} dari keranjang?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
     );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await context.read<CartProvider>().removeFromCart(item);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Produk dihapus dari keranjang.')),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final cart = context.watch<CartProvider>();
     return Scaffold(
       backgroundColor: cream,
       appBar: AppBar(
@@ -92,8 +103,10 @@ class _CartScreenState extends State<CartScreen> {
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
         ),
       ),
-      body: cartItems.isEmpty
-          ? _buildEmptyCart()
+      body: cart.isLoading && cart.items.isEmpty
+          ? const Center(child: CircularProgressIndicator(color: amber))
+          : cart.items.isEmpty
+          ? _buildEmptyCart(context)
           : Column(
               children: [
                 Expanded(
@@ -101,7 +114,7 @@ class _CartScreenState extends State<CartScreen> {
                     padding: const EdgeInsets.all(20),
                     children: [
                       Text(
-                        '${cartItems.length} Produk di Keranjang',
+                        '${cart.totalItems} Produk di Keranjang',
                         style: const TextStyle(
                           color: espresso,
                           fontSize: 16,
@@ -109,14 +122,8 @@ class _CartScreenState extends State<CartScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-
-                      ...List.generate(
-                        cartItems.length,
-                        (index) => _buildCartItem(index),
-                      ),
-
+                      ...cart.items.map((item) => _buildCartItem(context, item)),
                       const SizedBox(height: 12),
-
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
@@ -133,7 +140,7 @@ class _CartScreenState extends State<CartScreen> {
                             SizedBox(width: 12),
                             Expanded(
                               child: Text(
-                                'Pilihan pengiriman akan tersedia saat checkout.',
+                                'Ongkos kirim dihitung saat checkout.',
                                 style: TextStyle(
                                   color: Colors.black54,
                                   fontSize: 13,
@@ -146,16 +153,13 @@ class _CartScreenState extends State<CartScreen> {
                     ],
                   ),
                 ),
-
-                _buildBottomSummary(),
+                _buildBottomSummary(context, cart.totalPrice),
               ],
             ),
     );
   }
 
-  Widget _buildCartItem(int index) {
-    final item = cartItems[index];
-
+  Widget _buildCartItem(BuildContext context, CartItemModel item) {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(14),
@@ -168,27 +172,24 @@ class _CartScreenState extends State<CartScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 95,
-            height: 115,
+            width: 82,
+            height: 100,
             decoration: BoxDecoration(
               color: const Color(0xFFEDE3D9),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.coffee, color: espresso, size: 48),
+            child: const Icon(Icons.coffee, color: espresso, size: 44),
           ),
-
           const SizedBox(width: 14),
-
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       child: Text(
-                        item['name'],
+                        item.product.name,
                         style: const TextStyle(
                           color: espresso,
                           fontWeight: FontWeight.bold,
@@ -197,7 +198,7 @@ class _CartScreenState extends State<CartScreen> {
                       ),
                     ),
                     IconButton(
-                      onPressed: () => removeItem(index),
+                      onPressed: () => _removeItem(context, item),
                       constraints: const BoxConstraints(),
                       padding: EdgeInsets.zero,
                       icon: const Icon(
@@ -208,44 +209,44 @@ class _CartScreenState extends State<CartScreen> {
                     ),
                   ],
                 ),
-
-                const SizedBox(height: 5),
-
                 Text(
-                  item['origin'],
+                  '${item.product.origin} • ${item.product.weightGram} gram',
                   style: const TextStyle(color: Colors.black54, fontSize: 12),
                 ),
-
-                const SizedBox(height: 5),
-
+                const SizedBox(height: 3),
                 Text(
-                  '${item['weight']} • ${item['grind']}',
+                  'Gilingan: ${item.grindType}',
                   style: const TextStyle(color: Colors.black54, fontSize: 12),
                 ),
-
-                const SizedBox(height: 10),
-
+                const SizedBox(height: 8),
+                if (item.product.discountPercent > 0)
+                  Text(
+                    formatRupiah(item.product.price),
+                    style: const TextStyle(
+                      color: Colors.black45,
+                      fontSize: 12,
+                      decoration: TextDecoration.lineThrough,
+                    ),
+                  ),
                 Text(
-                  formatRupiah(item['price']),
+                  formatRupiah(item.product.discountedPrice),
                   style: const TextStyle(
                     color: amber,
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-
-                const SizedBox(height: 8),
-
+                const SizedBox(height: 6),
                 Row(
                   children: [
                     _quantityButton(
                       icon: Icons.remove,
-                      onTap: () => updateQuantity(index, -1),
+                      onTap: () => _changeQuantity(context, item, -1),
                     ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       child: Text(
-                        '${item['quantity']}',
+                        '${item.quantity}',
                         style: const TextStyle(
                           color: espresso,
                           fontWeight: FontWeight.bold,
@@ -254,7 +255,7 @@ class _CartScreenState extends State<CartScreen> {
                     ),
                     _quantityButton(
                       icon: Icons.add,
-                      onTap: () => updateQuantity(index, 1),
+                      onTap: () => _changeQuantity(context, item, 1),
                     ),
                   ],
                 ),
@@ -285,7 +286,7 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
-  Widget _buildBottomSummary() {
+  Widget _buildBottomSummary(BuildContext context, int subtotal) {
     return Container(
       padding: const EdgeInsets.fromLTRB(22, 18, 22, 20),
       decoration: const BoxDecoration(
@@ -312,34 +313,12 @@ class _CartScreenState extends State<CartScreen> {
                 ),
               ],
             ),
-
-            const SizedBox(height: 8),
-
-            const Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Ongkos Kirim',
-                  style: TextStyle(color: Colors.black54, fontSize: 14),
-                ),
-                Text(
-                  'Dihitung saat checkout',
-                  style: TextStyle(
-                    color: amber,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-
             const Divider(height: 25),
-
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'Total Sementara',
+                  'Total sementara',
                   style: TextStyle(
                     color: espresso,
                     fontSize: 15,
@@ -356,20 +335,16 @@ class _CartScreenState extends State<CartScreen> {
                 ),
               ],
             ),
-
             const SizedBox(height: 18),
-
             SizedBox(
               width: double.infinity,
               height: 53,
               child: ElevatedButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Halaman checkout akan segera dibuat.'),
-                    ),
-                  );
-                },
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const CheckoutScreen(),
+                  ),
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: espresso,
                   foregroundColor: Colors.white,
@@ -389,7 +364,7 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
-  Widget _buildEmptyCart() {
+  Widget _buildEmptyCart(BuildContext context) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(30),

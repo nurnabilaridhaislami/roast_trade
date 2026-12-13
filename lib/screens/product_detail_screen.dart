@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/product_model.dart';
+import '../providers/auth_provider.dart';
+import '../providers/cart_provider.dart';
+import '../providers/product_provider.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   final ProductModel product;
@@ -35,7 +39,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return 'Rp$result';
   }
 
-  void addToCart() {
+  Future<void> addToCart() async {
     if (widget.product.stock <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Maaf, produk sedang habis.')),
@@ -43,6 +47,24 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       return;
     }
 
+    try {
+      await context.read<CartProvider>().addToCart(
+        widget.product,
+        grindType: selectedGrind,
+        quantity: quantity,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('${widget.product.name} ditambahkan ke keranjang.'),
@@ -54,6 +76,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final product = widget.product;
+    final user = context.watch<AuthProvider>().currentUser;
+    final isFavorite =
+        user != null &&
+        product.id != null &&
+        context.watch<ProductProvider>().isFavorite(product.id!);
 
     return Scaffold(
       backgroundColor: cream,
@@ -66,7 +93,32 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
         actions: [
-          IconButton(onPressed: () {}, icon: const Icon(Icons.favorite_border)),
+          IconButton(
+            tooltip: isFavorite ? 'Hapus dari favorit' : 'Tambah ke favorit',
+            onPressed: user == null || product.id == null
+                ? null
+                : () async {
+                    try {
+                      await context.read<ProductProvider>().toggleFavorite(
+                        user.id,
+                        product.id!,
+                      );
+                    } catch (error) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            error.toString().replaceFirst('Exception: ', ''),
+                          ),
+                        ),
+                      );
+                    }
+                  },
+            icon: Icon(
+              isFavorite ? Icons.favorite : Icons.favorite_border,
+              color: isFavorite ? Colors.red : espresso,
+            ),
+          ),
         ],
       ),
       body: SingleChildScrollView(
@@ -144,8 +196,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   const SizedBox(height: 8),
 
                   // HARGA
+                  if (product.discountPercent > 0)
+                    Text(
+                      formatRupiah(product.price),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: Colors.black45,
+                        decoration: TextDecoration.lineThrough,
+                      ),
+                    ),
                   Text(
-                    formatRupiah(product.price),
+                    formatRupiah(product.discountedPrice),
                     style: const TextStyle(
                       fontSize: 22,
                       color: amber,
@@ -357,7 +418,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      formatRupiah(product.price * quantity),
+                      formatRupiah(product.discountedPrice * quantity),
                       style: const TextStyle(
                         color: espresso,
                         fontSize: 18,
