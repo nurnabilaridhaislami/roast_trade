@@ -1,4 +1,4 @@
-﻿import 'package:path/path.dart';
+import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
 class DatabaseHelper {
@@ -18,7 +18,7 @@ class DatabaseHelper {
     final path = join(dbPath, filePath);
     return openDatabase(
       path,
-      version: 3,
+      version: 4,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
@@ -69,6 +69,40 @@ class DatabaseHelper {
       );
       await _seedStaffAccounts(db);
     }
+    if (oldVersion < 4) {
+      await db.execute(
+        'ALTER TABLE products ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1',
+      );
+      const imageMigrations = {
+        'assets/images/espresso_for_milk.png':
+            'assets/images/espresso_for_milk.jpeg',
+        'assets/images/pattimura.png': 'assets/images/pattimura.jpeg',
+        'assets/images/siliwangi.png': 'assets/images/siliwangi.jpeg',
+        'assets/images/rancidang_wanoja.png':
+            'assets/images/rancidang_wanoja.jpeg',
+        'assets/images/flores_bajawa.png': 'assets/images/flores_bajawa.jpeg',
+        'assets/images/generative_mix.png': 'assets/images/generative_mix.jpeg',
+        'assets/images/regular_mix.png': 'assets/images/regular_mix.jpeg',
+        'assets/images/advanced_mix.png': 'assets/images/advanced_mix.jpeg',
+        'assets/images/gayo_fullwash.png': 'assets/images/gayo.jpeg',
+        'assets/images/procative_mix.png': 'assets/images/procative_mix.jpeg',
+        'assets/images/kamojang_natural.png': 'assets/images/kamojang.jpeg',
+        'assets/images/gayo_avatara.png': 'assets/images/gayo_avatara.jpeg',
+        'assets/images/pangalengan_natural.png':
+            'assets/images/pangalengan.jpeg',
+        'assets/images/manglayang_karlina.png':
+            'assets/images/manglayang_karlina.jpeg',
+        'assets/images/crimson_bloom.png': 'assets/images/crimson_bloom.jpeg',
+      };
+      for (final entry in imageMigrations.entries) {
+        await db.update(
+          'products',
+          {'image_url': entry.value},
+          where: 'image_url = ?',
+          whereArgs: [entry.key],
+        );
+      }
+    }
   }
 
   Future<void> _createDB(Database db, int version) async {
@@ -97,7 +131,8 @@ class DatabaseHelper {
         price REAL NOT NULL,
         stock INTEGER NOT NULL,
         image_url TEXT NOT NULL,
-        discount_percent INTEGER NOT NULL DEFAULT 0
+        discount_percent INTEGER NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1
       )
     ''');
 
@@ -190,7 +225,7 @@ class DatabaseHelper {
         'weight': '1kg',
         'price': 250000,
         'stock': 30,
-        'image_url': 'assets/images/espresso_for_milk.png',
+        'image_url': 'assets/images/espresso_for_milk.jpeg',
       },
       {
         'name': 'Pattimura',
@@ -202,7 +237,7 @@ class DatabaseHelper {
         'weight': '1kg',
         'price': 195000,
         'stock': 40,
-        'image_url': 'assets/images/pattimura.png',
+        'image_url': 'assets/images/pattimura.jpeg',
       },
       {
         'name': 'Siliwangi',
@@ -214,7 +249,7 @@ class DatabaseHelper {
         'weight': '1kg',
         'price': 195000,
         'stock': 35,
-        'image_url': 'assets/images/siliwangi.png',
+        'image_url': 'assets/images/siliwangi.jpeg',
       },
       {
         'name': 'Rancidang Wanoja',
@@ -226,7 +261,7 @@ class DatabaseHelper {
         'weight': '1kg',
         'price': 400000,
         'stock': 20,
-        'image_url': 'assets/images/rancidang_wanoja.png',
+        'image_url': 'assets/images/rancidang_wanoja.jpeg',
       },
       {
         'name': 'Flores Bajawa',
@@ -238,7 +273,7 @@ class DatabaseHelper {
         'weight': '1kg',
         'price': 350000,
         'stock': 25,
-        'image_url': 'assets/images/flores_bajawa.png',
+        'image_url': 'assets/images/flores_bajawa.jpeg',
       },
       {
         'name': 'Generative Mix',
@@ -250,7 +285,7 @@ class DatabaseHelper {
         'weight': '1kg',
         'price': 305000,
         'stock': 28,
-        'image_url': 'assets/images/generative_mix.png',
+        'image_url': 'assets/images/generative_mix.jpeg',
       },
       {
         'name': 'Regular Mix',
@@ -262,7 +297,7 @@ class DatabaseHelper {
         'weight': '1kg',
         'price': 305000,
         'stock': 32,
-        'image_url': 'assets/images/regular_mix.png',
+        'image_url': 'assets/images/regular_mix.jpeg',
       },
       {
         'name': 'Advanced Mix',
@@ -274,7 +309,7 @@ class DatabaseHelper {
         'weight': '1kg',
         'price': 305000,
         'stock': 24,
-        'image_url': 'assets/images/advanced_mix.png',
+        'image_url': 'assets/images/advanced_mix.jpeg',
       },
       {
         'name': 'Gayo Fullwash',
@@ -286,7 +321,7 @@ class DatabaseHelper {
         'weight': '1kg',
         'price': 315000,
         'stock': 30,
-        'image_url': 'assets/images/gayo_fullwash.png',
+        'image_url': 'assets/images/gayo.jpeg',
       },
       {
         'name': 'Procative Mix',
@@ -298,7 +333,7 @@ class DatabaseHelper {
         'weight': '1kg',
         'price': 305000,
         'stock': 22,
-        'image_url': 'assets/images/procative_mix.png',
+        'image_url': 'assets/images/procative_mix.jpeg',
       },
       {
         'name': 'Kamojang Natural',
@@ -310,7 +345,7 @@ class DatabaseHelper {
         'weight': '1kg',
         'price': 315000,
         'stock': 20,
-        'image_url': 'assets/images/kamojang_natural.png',
+        'image_url': 'assets/images/kamojang.jpeg',
       },
       {
         'name': 'Gayo Avatara',
@@ -322,7 +357,7 @@ class DatabaseHelper {
         'weight': '1kg',
         'price': 375000,
         'stock': 18,
-        'image_url': 'assets/images/gayo_avatara.png',
+        'image_url': 'assets/images/gayo_avatara.jpeg',
       },
       {
         'name': 'Pangalengan Natural',
@@ -334,7 +369,7 @@ class DatabaseHelper {
         'weight': '1kg',
         'price': 315000,
         'stock': 25,
-        'image_url': 'assets/images/pangalengan_natural.png',
+        'image_url': 'assets/images/pangalengan.jpeg',
       },
       {
         'name': 'Manglayang Karlina',
@@ -346,7 +381,7 @@ class DatabaseHelper {
         'weight': '1kg',
         'price': 375000,
         'stock': 15,
-        'image_url': 'assets/images/manglayang_karlina.png',
+        'image_url': 'assets/images/manglayang_karlina.jpeg',
       },
       {
         'name': 'Crimson Bloom',
@@ -359,7 +394,7 @@ class DatabaseHelper {
         'weight': '1kg',
         'price': 425000,
         'stock': 20,
-        'image_url': 'assets/images/crimson_bloom.png',
+        'image_url': 'assets/images/crimson_bloom.jpeg',
       },
     ];
 
@@ -403,6 +438,18 @@ class DatabaseHelper {
       'users',
       where: 'lower(email) = ? OR phone = ?',
       whereArgs: [normalizedIdentifier.toLowerCase(), normalizedIdentifier],
+      limit: 1,
+    );
+    return result.isEmpty ? null : result.first;
+  }
+
+  Future<Map<String, Object?>?> getUserByEmail(String email) async {
+    final db = await instance.database;
+    final cleanEmail = email.trim().toLowerCase();
+    final result = await db.query(
+      'users',
+      where: 'lower(email) = ?',
+      whereArgs: [cleanEmail],
       limit: 1,
     );
     return result.isEmpty ? null : result.first;
@@ -454,18 +501,173 @@ class DatabaseHelper {
 
   Future<List<Map<String, Object?>>> getAllProducts() async {
     final db = await instance.database;
-    return db.query('products', orderBy: 'name COLLATE NOCASE');
+    return db.query(
+      'products',
+      where: 'is_active = 1',
+      orderBy: 'name COLLATE NOCASE',
+    );
   }
 
   Future<Map<String, Object?>?> getProductById(int productId) async {
     final db = await instance.database;
     final result = await db.query(
       'products',
-      where: 'id = ?',
+      where: 'id = ? AND is_active = 1',
       whereArgs: [productId],
       limit: 1,
     );
     return result.isEmpty ? null : result.first;
+  }
+
+  Future<int> createProduct({
+    required String name,
+    required String category,
+    required String origin,
+    required String process,
+    required String roastLevel,
+    required String tastingNotes,
+    required int weightGram,
+    required int price,
+    required int stock,
+    required String imageUrl,
+    int discountPercent = 0,
+  }) async {
+    _validateProductInput(
+      name: name,
+      category: category,
+      origin: origin,
+      roastLevel: roastLevel,
+      weightGram: weightGram,
+      price: price,
+      stock: stock,
+      discountPercent: discountPercent,
+    );
+    final db = await instance.database;
+    return db.insert('products', {
+      'name': name.trim(),
+      'category': category.trim(),
+      'origin': origin.trim(),
+      'process': process.trim().isEmpty ? 'Natural' : process.trim(),
+      'roast_level': roastLevel.trim(),
+      'tasting_notes': tastingNotes.trim().isEmpty ? '-' : tastingNotes.trim(),
+      'weight': '${weightGram}g',
+      'price': price,
+      'stock': stock,
+      'image_url': imageUrl.trim(),
+      'discount_percent': discountPercent,
+      'is_active': 1,
+    });
+  }
+
+  Future<void> updateProduct({
+    required int productId,
+    required String name,
+    required String category,
+    required String origin,
+    required String process,
+    required String roastLevel,
+    required String tastingNotes,
+    required int weightGram,
+    required int price,
+    required int stock,
+    required String imageUrl,
+    int discountPercent = 0,
+  }) async {
+    _validateProductInput(
+      name: name,
+      category: category,
+      origin: origin,
+      roastLevel: roastLevel,
+      weightGram: weightGram,
+      price: price,
+      stock: stock,
+      discountPercent: discountPercent,
+    );
+    final db = await instance.database;
+    final updated = await db.update(
+      'products',
+      {
+        'name': name.trim(),
+        'category': category.trim(),
+        'origin': origin.trim(),
+        'process': process.trim().isEmpty ? 'Natural' : process.trim(),
+        'roast_level': roastLevel.trim(),
+        'tasting_notes': tastingNotes.trim().isEmpty ? '-' : tastingNotes.trim(),
+        'weight': '${weightGram}g',
+        'price': price,
+        'stock': stock,
+        'image_url': imageUrl.trim(),
+        'discount_percent': discountPercent,
+      },
+      where: 'id = ? AND is_active = 1',
+      whereArgs: [productId],
+    );
+    if (updated != 1) throw Exception('Produk tidak ditemukan.');
+  }
+
+  Future<void> deleteProduct(int productId) async {
+    final db = await instance.database;
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'products',
+        columns: ['id'],
+        where: 'id = ? AND is_active = 1',
+        whereArgs: [productId],
+        limit: 1,
+      );
+      if (rows.isEmpty) throw Exception('Produk tidak ditemukan.');
+
+      await txn.delete(
+        'cart_items',
+        where: 'product_id = ?',
+        whereArgs: [productId],
+      );
+      await txn.delete(
+        'favorites',
+        where: 'product_id = ?',
+        whereArgs: [productId],
+      );
+
+      final orderRefs = await txn.query(
+        'order_items',
+        columns: ['id'],
+        where: 'product_id = ?',
+        whereArgs: [productId],
+        limit: 1,
+      );
+      if (orderRefs.isNotEmpty) {
+        await txn.update(
+          'products',
+          {'is_active': 0},
+          where: 'id = ?',
+          whereArgs: [productId],
+        );
+      } else {
+        await txn.delete('products', where: 'id = ?', whereArgs: [productId]);
+      }
+    });
+  }
+
+  void _validateProductInput({
+    required String name,
+    required String category,
+    required String origin,
+    required String roastLevel,
+    required int weightGram,
+    required int price,
+    required int stock,
+    required int discountPercent,
+  }) {
+    if (name.trim().isEmpty) throw Exception('Nama produk wajib diisi.');
+    if (category.trim().isEmpty) throw Exception('Kategori wajib diisi.');
+    if (origin.trim().isEmpty) throw Exception('Asal kopi wajib diisi.');
+    if (roastLevel.trim().isEmpty) throw Exception('Roast level wajib diisi.');
+    if (weightGram <= 0) throw Exception('Berat harus lebih dari 0 gram.');
+    if (price <= 0) throw Exception('Harga jual harus lebih dari nol.');
+    if (stock < 0) throw Exception('Stok tidak boleh kurang dari nol.');
+    if (discountPercent < 0 || discountPercent > 100) {
+      throw Exception('Diskon harus antara 0% dan 100%.');
+    }
   }
 
   Future<void> updateProductDiscount(
@@ -568,14 +770,18 @@ class DatabaseHelper {
     String category,
   ) async {
     final db = await instance.database;
-    return db.query('products', where: 'category = ?', whereArgs: [category]);
+    return db.query(
+      'products',
+      where: 'category = ? AND is_active = 1',
+      whereArgs: [category],
+    );
   }
 
   Future<List<Map<String, Object?>>> searchProducts(String keyword) async {
     final db = await instance.database;
     return db.query(
       'products',
-      where: 'name LIKE ? OR origin LIKE ? OR roast_level LIKE ?',
+      where: 'is_active = 1 AND (name LIKE ? OR origin LIKE ? OR roast_level LIKE ?)',
       whereArgs: ['%$keyword%', '%$keyword%', '%$keyword%'],
     );
   }
@@ -607,7 +813,7 @@ class DatabaseHelper {
       '''
       SELECT products.* FROM favorites
       INNER JOIN products ON favorites.product_id = products.id
-      WHERE favorites.user_id = ?
+      WHERE favorites.user_id = ? AND products.is_active = 1
     ''',
       [userId],
     );
@@ -839,13 +1045,27 @@ class DatabaseHelper {
       throw Exception('Status pesanan tidak valid.');
     }
     final db = await instance.database;
-    final updated = await db.update(
-      'orders',
-      {'status': status},
-      where: 'id = ?',
-      whereArgs: [orderId],
-    );
-    if (updated != 1) throw Exception('Pesanan tidak ditemukan.');
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'orders',
+        columns: ['status'],
+        where: 'id = ?',
+        whereArgs: [orderId],
+        limit: 1,
+      );
+      if (rows.isEmpty) throw Exception('Pesanan tidak ditemukan.');
+      if (rows.first['status'] == 'Selesai') {
+        throw Exception(
+          'Status pesanan yang sudah selesai tidak dapat diubah lagi.',
+        );
+      }
+      await txn.update(
+        'orders',
+        {'status': status},
+        where: 'id = ?',
+        whereArgs: [orderId],
+      );
+    });
   }
 
   Future<int> submitCashPayment({

@@ -63,6 +63,72 @@ class ProductProvider extends ChangeNotifier {
     await loadProducts();
   }
 
+  Future<void> createProduct({
+    required String name,
+    required String category,
+    required String origin,
+    required String process,
+    required String roastLevel,
+    required String tastingNotes,
+    required int weightGram,
+    required int price,
+    required int stock,
+    required String imageUrl,
+    int discountPercent = 0,
+  }) async {
+    await _productService.createProduct(
+      name: name,
+      category: category,
+      origin: origin,
+      process: process,
+      roastLevel: roastLevel,
+      tastingNotes: tastingNotes,
+      weightGram: weightGram,
+      price: price,
+      stock: stock,
+      imageUrl: imageUrl,
+      discountPercent: discountPercent,
+    );
+    await loadProducts();
+  }
+
+  Future<void> updateProduct({
+    required int productId,
+    required String name,
+    required String category,
+    required String origin,
+    required String process,
+    required String roastLevel,
+    required String tastingNotes,
+    required int weightGram,
+    required int price,
+    required int stock,
+    required String imageUrl,
+    int discountPercent = 0,
+  }) async {
+    await _productService.updateProduct(
+      productId: productId,
+      name: name,
+      category: category,
+      origin: origin,
+      process: process,
+      roastLevel: roastLevel,
+      tastingNotes: tastingNotes,
+      weightGram: weightGram,
+      price: price,
+      stock: stock,
+      imageUrl: imageUrl,
+      discountPercent: discountPercent,
+    );
+    await loadProducts();
+  }
+
+  Future<void> deleteProduct(int productId) async {
+    await _productService.deleteProduct(productId);
+    _favoriteIds.remove(productId);
+    await loadProducts();
+  }
+
   bool isFavorite(int productId) => _favoriteIds.contains(productId);
 
   Future<void> loadFavorites(int userId) async {

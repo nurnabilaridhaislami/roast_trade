@@ -6,6 +6,7 @@ class OrderItemModel {
   final String grindType;
   final int price;
   final int quantity;
+  final String imageUrl;
 
   OrderItemModel({
     this.id,
@@ -15,6 +16,7 @@ class OrderItemModel {
     required this.grindType,
     required this.price,
     required this.quantity,
+    this.imageUrl = '',
   });
 
   int get subtotal => price * quantity;
@@ -28,6 +30,7 @@ class OrderItemModel {
       grindType: map['grind_type'] as String,
       price: (map['price'] as num).toInt(),
       quantity: map['quantity'] as int,
+      imageUrl: (map['image_url'] as String?) ?? '',
     );
   }
 
@@ -40,6 +43,7 @@ class OrderItemModel {
       'grind_type': grindType,
       'price': price,
       'quantity': quantity,
+      'image_url': imageUrl,
     };
   }
 }
