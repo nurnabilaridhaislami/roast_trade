@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/user_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/cart_provider.dart';
+import '../widgets/roast_trade_logo.dart';
 import 'favorite_screen.dart';
 import 'order_history_screen.dart';
 import 'splash_screen.dart';
@@ -101,6 +102,98 @@ class ProfileScreen extends StatelessWidget {
           }
           return null;
         },
+      ),
+    );
+  }
+
+  void _showAboutDialog(BuildContext context) {
+    const developers = [
+      ('Abizar Gifari', 'UI/UX Design'),
+      ('Nanda Putri Aulia', 'Database'),
+      ('Mayang Dwi Virgina', 'Frontend'),
+      ('Nur Nabila Ridha Islami', 'Backend'),
+    ];
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Row(
+          children: [
+            RoastTradeLogo(size: 36),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Tentang RoastTrade',
+                style: TextStyle(
+                  color: _espresso,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Tentang Aplikasi',
+                style: TextStyle(
+                  color: _espresso,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Aplikasi Penjualan Biji Kopi',
+                style: TextStyle(color: Colors.black87, fontSize: 14),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Tim Pengembang',
+                style: TextStyle(
+                  color: _espresso,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ...developers.map(
+                (member) => Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.person_outline, size: 17, color: _amber),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${member.$1} (${member.$2})',
+                          style: const TextStyle(
+                            color: Colors.black87,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            style: FilledButton.styleFrom(
+              backgroundColor: _espresso,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Tutup'),
+          ),
+        ],
       ),
     );
   }
@@ -321,13 +414,8 @@ class ProfileScreen extends StatelessWidget {
                     context: context,
                     icon: Icons.info_outline,
                     title: 'Tentang RoastTrade',
-                    subtitle: 'Informasi aplikasi',
-                    onTap: () {
-                      _showMessage(
-                        context,
-                        'RoastTrade - Specialty Coffee Trade.',
-                      );
-                    },
+                    subtitle: 'Informasi aplikasi & tim pengembang',
+                    onTap: () => _showAboutDialog(context),
                   ),
                   const Divider(height: 1, indent: 70),
                   _buildMenuItem(
