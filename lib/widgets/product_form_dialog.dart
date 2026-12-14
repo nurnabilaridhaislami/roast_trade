@@ -1,4 +1,8 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../models/product_model.dart';
 import 'product_image.dart';
@@ -64,6 +68,35 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
 
   late String _selectedCategory;
   late String _selectedRoastLevel;
+  final ImagePicker _imagePicker = ImagePicker();
+
+  Future<void> _pickImageFromGallery() async {
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      String value;
+      if (kIsWeb) {
+        final bytes = await picked.readAsBytes();
+        value = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+      } else {
+        value = picked.path;
+      }
+      if (!mounted) return;
+      setState(() {
+        _imageUrlController.text = value;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal memilih foto dari galeri: $e')),
+      );
+    }
+  }
 
   @override
   void initState() {
@@ -158,8 +191,16 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
                   ),
                 ),
                 const SizedBox(height: 10),
+                Center(
+                  child: OutlinedButton.icon(
+                    onPressed: _pickImageFromGallery,
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: const Text('Pilih Foto dari Galeri'),
+                  ),
+                ),
+                const SizedBox(height: 10),
                 const Text(
-                  'Pilih Foto Produk Bawaan',
+                  'Atau Pilih Foto Produk Bawaan',
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 6),

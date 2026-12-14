@@ -1,6 +1,6 @@
 {
-    "name": "roast_trade",
-    "short_name": "roast_trade",
+    "name": "RoastTrade",
+    "short_name": "RoastTrade",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

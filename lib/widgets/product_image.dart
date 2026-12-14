@@ -1,4 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+
+import 'file_image_stub.dart'
+    if (dart.library.io) 'file_image_io.dart';
 
 class ProductImageOption {
   const ProductImageOption(this.label, this.assetPath);
@@ -63,13 +68,39 @@ class ProductImage extends StatelessWidget {
         fit: fit,
         errorBuilder: (_, _, _) => _fallback(),
       );
-    } else {
+    } else if (cleanUrl.startsWith('data:image/')) {
+      final commaIndex = cleanUrl.indexOf(',');
+      if (commaIndex != -1) {
+        try {
+          final bytes = base64Decode(cleanUrl.substring(commaIndex + 1));
+          child = Image.memory(
+            bytes,
+            width: width,
+            height: height,
+            fit: fit,
+            errorBuilder: (_, _, _) => _fallback(),
+          );
+        } catch (_) {
+          child = _fallback();
+        }
+      } else {
+        child = _fallback();
+      }
+    } else if (cleanUrl.startsWith('assets/')) {
       child = Image.asset(
         cleanUrl,
         width: width,
         height: height,
         fit: fit,
         errorBuilder: (_, _, _) => _fallback(),
+      );
+    } else {
+      child = buildLocalFileImage(
+        cleanUrl,
+        width: width,
+        height: height,
+        fit: fit,
+        fallback: _fallback,
       );
     }
 
