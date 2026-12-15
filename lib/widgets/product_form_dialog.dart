@@ -46,6 +46,7 @@ class ProductFormDialog extends StatefulWidget {
 
 class _ProductFormDialogState extends State<ProductFormDialog> {
   static const List<String> _categories = ['Arabica', 'Robusta', 'House Blend'];
+  static final RegExp _pricePattern = RegExp(r'^\d+$|^\d{1,3}(?:\.\d{3})+$');
   static const List<String> _roastLevels = [
     'Light Roast',
     'Light to Medium',
@@ -149,7 +150,8 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
   }
 
   void _submit() {
-    if (!_formKey.currentState!.validate()) return;
+    final price = _parsePrice(_priceController.text);
+    if (!_formKey.currentState!.validate() || price == null) return;
     Navigator.of(context).pop(
       ProductFormResult(
         name: _nameController.text.trim(),
@@ -159,12 +161,18 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
         roastLevel: _selectedRoastLevel,
         tastingNotes: _notesController.text.trim(),
         weightGram: int.parse(_weightController.text.trim()),
-        price: int.parse(_priceController.text.trim()),
+        price: price,
         stock: int.parse(_stockController.text.trim()),
         discountPercent: int.parse(_discountController.text.trim()),
         imageUrl: _imageUrlController.text.trim(),
       ),
     );
+  }
+
+  int? _parsePrice(String? value) {
+    final normalized = value?.trim() ?? '';
+    if (!_pricePattern.hasMatch(normalized)) return null;
+    return int.tryParse(normalized.replaceAll('.', ''));
   }
 
   @override
@@ -284,7 +292,9 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
                       )
                       .toList(),
                   onChanged: (value) {
-                    if (value != null) setState(() => _selectedCategory = value);
+                    if (value != null) {
+                      setState(() => _selectedCategory = value);
+                    }
                   },
                 ),
                 const SizedBox(height: 12),
@@ -352,10 +362,11 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
                           labelText: 'Harga (Rp)',
+                          hintText: 'Contoh: 120000 atau 120.000',
                           isDense: true,
                         ),
                         validator: (value) {
-                          final parsed = int.tryParse(value?.trim() ?? '');
+                          final parsed = _parsePrice(value);
                           if (parsed == null || parsed <= 0) {
                             return 'Harga > 0';
                           }
